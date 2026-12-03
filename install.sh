@@ -18,13 +18,10 @@ ensure_docker(){
   warn "未检测到 docker / docker compose"
   case "$(uname -s)" in
     Linux)
-      if [ "$(ask '自动安装 Docker? (y/n)' y)" = y ]; then
-        curl -fsSL https://get.docker.com | sh
-        sudo usermod -aG docker "$USER" || true
-        ok "Docker 安装完成（用户组变更需重新登录后免 sudo）"
-      else
-        die "请自行安装 docker 后重试"
-      fi ;;
+      # Do not pipe a remote script (get.docker.com) into a root shell. Install
+      # Docker from your distribution's signed packages or Docker's signed apt/dnf
+      # repository, then run this script again.
+      die "Install Docker Engine + the compose plugin from signed packages (see https://docs.docker.com/engine/install/), then re-run ./install.sh" ;;
     Darwin) die "macOS 请安装 Docker Desktop：https://www.docker.com/products/docker-desktop/" ;;
     *)      die "请自行安装 docker 后重试" ;;
   esac
