@@ -76,6 +76,13 @@ const (
 
 var relCache = &releaseCache{}
 
+// selfUpdateDisabledReason is shown when self-update is off (the default).
+// Rollback stays available: it only swaps local files and never downloads.
+var selfUpdateDisabledReason = fmt.Sprintf(
+	"Self-update is disabled: the release source %s was deleted upstream and cannot be trusted. "+
+		"Update by rebuilding from reviewed source. To enable, point selfupdate.Repo at a repository "+
+		"you control and set %s=1.", selfupdate.Repo, selfupdate.EnableEnv)
+
 // get 返回最新 Release，命中缓存则不访问网络。
 //
 // 取数期间一直持有锁：并发请求会排队等同一次查询的结果，而不是各自去打 GitHub
@@ -225,6 +232,15 @@ func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
 		"rolled_back": boot.RolledBack,
 	}
 
+	// Self-update is off unless explicitly enabled: answer without touching the
+	// network, so the top-bar badge does not make the server call GitHub.
+	if !selfupdate.Enabled() {
+		out["disabled"] = true
+		out["reason"] = selfUpdateDisabledReason
+		writeJSON(w, 200, out)
+		return
+	}
+
 	// 顶栏提示走缓存（默认）；用户点"检查更新"时带 force=1 强制回源。
 	force := r.URL.Query().Get("force") != ""
 	client := selfupdate.NewClient(s.m.GlobalProxy())
@@ -268,6 +284,10 @@ func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
 // 立刻返回 202，实际工作在后台 goroutine 上跑：整包下载可能要几分钟，
 // 挂在请求上会被反代超时掐断。进度走 /api/update/stream。
 func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
+	if !selfupdate.Enabled() {
+		writeErr(w, http.StatusForbidden, selfUpdateDisabledReason)
+		return
+	}
 	current := BuildVersion
 
 	// 走缓存：确保装上的就是用户在界面上看到并确认的那个版本。

@@ -62,10 +62,11 @@ Supports direct synchronization of asset data from [ScopeSentry](https://github.
 ### Method 1: One‑Click Install Script (recommended)
 
 ```bash
-git clone https://github.com/Autumn-27/ARTEX.git
+git clone -b english-ui https://github.com/ivanildojr/ARTEX.git
 cd ARTEX
 ./install.sh
 ```
+> The original upstream repository (`Autumn-27/ARTEX`) was deleted; the commands here use this fork. Pin a commit you have reviewed (`git checkout <commit>`) before installing.
 The script will:
 - Detect / automatically install Docker → let you choose **① Full Docker** or **② Local Build**:
   - **① Full Docker**: Provide a Postgres password (Enter to generate random) → automatically write `.env` → build the `artex` binary and the local `artex:local` image (requires Go, npm and rsync) → `docker compose up -d`.
@@ -75,7 +76,7 @@ After installation, open **http://localhost:8787** (first visit go to `/setup` t
 ### Method 2: Docker Compose (manual)
 
 ```bash
-git clone https://github.com/Autumn-27/ARTEX.git
+git clone -b english-ui https://github.com/ivanildojr/ARTEX.git
 cd ARTEX
 cp .env.example .env          # fill POSTGRES_PASSWORD, optional ANTHROPIC_API_KEY
 ARTEX_OUTPUT=dist/amd64/artex ./build.sh --target linux/amd64   # binary the Dockerfile copies (use arm64 on ARM hosts)
@@ -93,7 +94,9 @@ You can select `http` (Streamable HTTP) or `sse` (legacy SSE) in system settings
 
 ### Method 3: Download Pre‑compiled Binaries (Releases)
 
-Download the appropriate zip from the [Releases](https://github.com/Autumn-27/ARTEX/releases) page, unzip to obtain `artex` + `start.sh` (Windows: `start.bat`) + `skills/` + `config.example.json`:
+> **No trusted prebuilt releases exist anymore**: the upstream Releases page (`Autumn-27/ARTEX`) was deleted, and binaries found elsewhere under that name cannot be verified. Build from reviewed source instead (Method 4 or 5); the layout below still applies to packages you build yourself with `./build.sh --release`.
+
+Download the appropriate zip from the Releases page, unzip to obtain `artex` + `start.sh` (Windows: `start.bat`) + `skills/` + `config.example.json`:
 ```bash
 cp config.example.json config.json   # fill database connection
 ./start.sh                           # → http://localhost:8787
@@ -128,7 +131,9 @@ UPX self‑extracting binaries may be incompatible with some Linux kernels, virt
 
 > Upgrading replaces the program without touching data: PostgreSQL volume `pgdata`, `./data` (jwt.key / SQLite etc.), and `./skills` are preserved. **Database migrations are automatic** – each start runs `schema.sql` idempotently (adds columns, creates indexes if not existing).
 
-### Method 1: One‑Click Update via UI (recommended)
+### Method 1: One‑Click Update via UI (disabled by default)
+
+> **Self-update is off by default.** Its release source is hard-coded to `Autumn-27/artex`, which was deleted upstream. Whoever re-registers that name would control both the release binaries and the `SHA256SUMS` published next to them, so the checksum check cannot detect a malicious build. While disabled, the server never contacts GitHub (the top-bar "new version" check is skipped too) and `POST /api/update/apply` returns 403; rollback to a local `artex.old` still works. Update by rebuilding from reviewed source (Method 2 or 3 below). Only if you change `Repo` in `selfupdate/github.go` to a repository you control and trust, set `ARTEX_SELFUPDATE=1` to enable the flow described below.
 
 In the **System Settings** page (sidebar → `/system/settings`), the **Version & Update** card lets you check for and install new versions without logging into the server.
 - Click **Update** → download the current platform's release → compare `SHA256SUMS` → smoke‑test the new binary → stage as `artex.new` → the program exits, and `start.sh` / `start.bat` automatically restarts with the new version.
