@@ -79,7 +79,7 @@ var relCache = &releaseCache{}
 // selfUpdateDisabledReason is shown when self-update is off (the default).
 // Rollback stays available: it only swaps local files and never downloads.
 var selfUpdateDisabledReason = fmt.Sprintf(
-	"Self-update is disabled: the release source %s was deleted upstream and cannot be trusted. "+
+	"Self-update is disabled: the release source %s was removed upstream and its releases cannot be tied to reviewed source. "+
 		"Update by rebuilding from reviewed source. To enable, point selfupdate.Repo at a repository "+
 		"you control and set %s=1.", selfupdate.Repo, selfupdate.EnableEnv)
 

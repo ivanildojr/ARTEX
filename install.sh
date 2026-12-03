@@ -57,8 +57,9 @@ install_docker(){
   else
     info "沿用已存在的 .env"
   fi
-  # Do not pull the artex image from a registry (the upstream image name can be
-  # re-registered by a third party): build it locally from this source tree.
+  # Do not pull the artex image from a registry (the upstream image was removed,
+  # and a later image under that name would not match the reviewed source):
+  # build it locally from this source tree.
   build_image
   info "Starting services..."
   docker compose up -d

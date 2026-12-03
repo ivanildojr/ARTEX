@@ -66,7 +66,7 @@ git clone -b english-ui https://github.com/ivanildojr/ARTEX.git
 cd ARTEX
 ./install.sh
 ```
-> The original upstream repository (`Autumn-27/ARTEX`) was deleted; the commands here use this fork. Pin a commit you have reviewed (`git checkout <commit>`) before installing.
+> The original upstream repository (`Autumn-27/ARTEX`) was removed (the `Autumn-27` account itself still exists); the commands here use this fork. Pin a commit you have reviewed (`git checkout <commit>`) before installing.
 The script will:
 - Detect / automatically install Docker → let you choose **① Full Docker** or **② Local Build**:
   - **① Full Docker**: Provide a Postgres password (Enter to generate random) → automatically write `.env` → build the `artex` binary and the local `artex:local` image (requires Go, npm and rsync) → `docker compose up -d`.
@@ -84,7 +84,7 @@ docker compose build artex    # builds the local artex:local image from this rep
 docker compose up -d          # starts artex + postgres
 # → http://localhost:8787
 ```
-> The compose file never pulls a prebuilt `autumn27/artex` image: the upstream repository was deleted, so that image name could be re-registered by a third party. The image is always built locally from the source you reviewed.
+> The compose file never pulls a prebuilt `autumn27/artex` image: the image was removed upstream, anything later published under that name (by the account owner or by whoever takes the account over) has no link to the code you reviewed, and a backdoored build of this image has already circulated. The image is always built locally from the source you reviewed.
 
 The image includes common tools (ripgrep, curl, vim, npm, nmap…). `./skills` and `./data` are mounted for persistence.
 
@@ -94,7 +94,7 @@ You can select `http` (Streamable HTTP) or `sse` (legacy SSE) in system settings
 
 ### Method 3: Download Pre‑compiled Binaries (Releases)
 
-> **No trusted prebuilt releases exist anymore**: the upstream Releases page (`Autumn-27/ARTEX`) was deleted, and binaries found elsewhere under that name cannot be verified. Build from reviewed source instead (Method 4 or 5); the layout below still applies to packages you build yourself with `./build.sh --release`.
+> **No trusted prebuilt releases exist anymore**: the upstream repository (`Autumn-27/ARTEX`) and its Releases were removed, and binaries found elsewhere under that name cannot be verified. Build from reviewed source instead (Method 4 or 5); the layout below still applies to packages you build yourself with `./build.sh --release`.
 
 Download the appropriate zip from the Releases page, unzip to obtain `artex` + `start.sh` (Windows: `start.bat`) + `skills/` + `config.example.json`:
 ```bash
@@ -133,7 +133,7 @@ UPX self‑extracting binaries may be incompatible with some Linux kernels, virt
 
 ### Method 1: One‑Click Update via UI (disabled by default)
 
-> **Self-update is off by default.** Its release source is hard-coded to `Autumn-27/artex`, which was deleted upstream. Whoever re-registers that name would control both the release binaries and the `SHA256SUMS` published next to them, so the checksum check cannot detect a malicious build. While disabled, the server never contacts GitHub (the top-bar "new version" check is skipped too) and `POST /api/update/apply` returns 403; rollback to a local `artex.old` still works. Update by rebuilding from reviewed source (Method 2 or 3 below). Only if you change `Repo` in `selfupdate/github.go` to a repository you control and trust, set `ARTEX_SELFUPDATE=1` to enable the flow described below.
+> **Self-update is off by default.** Its release source is hard-coded to `Autumn-27/artex`, which was removed upstream (the `Autumn-27` account still exists). If that repository reappears, whoever controls the account (the original author, or anyone who takes it over) controls both the release binaries and the `SHA256SUMS` published next to them, so the checksum check cannot detect a malicious build or tie it to the code you reviewed. While disabled, the server never contacts GitHub (the top-bar "new version" check is skipped too) and `POST /api/update/apply` returns 403; rollback to a local `artex.old` still works. Update by rebuilding from reviewed source (Method 2 or 3 below). Only if you change `Repo` in `selfupdate/github.go` to a repository you control and trust, set `ARTEX_SELFUPDATE=1` to enable the flow described below.
 
 In the **System Settings** page (sidebar → `/system/settings`), the **Version & Update** card lets you check for and install new versions without logging into the server.
 - Click **Update** → download the current platform's release → compare `SHA256SUMS` → smoke‑test the new binary → stage as `artex.new` → the program exits, and `start.sh` / `start.bat` automatically restarts with the new version.

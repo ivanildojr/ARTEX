@@ -39,8 +39,8 @@ update_docker(){
     || die "未检测到 docker / docker compose，请先用 ./install.sh 安装部署"
   [ -f .env ] || die "未找到 .env，请先运行 ./install.sh 完成首次部署"
 
-  # The artex image is no longer pulled from a registry (the upstream image name
-  # can be re-registered by a third party). The new version comes from the
+  # The artex image is no longer pulled from a registry (the upstream image was
+  # removed and a later one would not match the reviewed source). The new version comes from the
   # reviewed source tree (git pull above): rebuild the binary, then the image.
   build_image
 
