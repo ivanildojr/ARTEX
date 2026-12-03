@@ -309,6 +309,23 @@ flowchart TB
 - **Exploration Graph** (per‑task): Nodes represent `goal / intent / fact / finding / hint`; edges (`spawns`, `derived_from`, `yields`, `proves`) form a provenance chain.
 - **Anchors** link exploration nodes to specific assets, enabling both forward (what assets are being tested) and reverse (what intents/facts relate to an asset) queries. This powers asset coverage visualization and testing completeness.
 
+### Security Model & Limitations
+
+ARTEX lets an LLM agent run shell commands, scripts and HTTP requests on its own. The **Guard / Intercept** layer (command interception rules + optional LLM judge) is a best‑effort policy filter, **not a security boundary or sandbox**:
+- Rules are regex/substring matches over the raw JSON tool input. Equivalent commands bypass them (e.g. `rm -fr /`, `find / -delete`, a base64‑decoded payload piped to `sh`), and harmless text that contains a pattern (e.g. `rm -rf` inside a form field) gets blocked.
+- It fails open: calls that match no rule are allowed (the LLM judge is off by default, and on judge error/timeout it allows by default); a rule‑loading error also allows; tools outside the interception scope are never checked.
+- The built‑in data‑exfiltration rule ships disabled.
+- The LLM judge, when enabled, reads content that may come from the target and can be influenced by prompt injection.
+- It runs inside the same process/container that executes the commands.
+
+Put the real boundary outside ARTEX:
+- Run it in an isolated VM/container with no route to production or corporate networks.
+- Enforce a network egress allowlist (with upload limits) on a separate host or proxy.
+- Keep real credentials off the machine; route LLM calls through a gateway that holds the API key.
+- Bind the console to `127.0.0.1` and reach it through an SSH tunnel.
+- Use the task's structured timeout field (not free‑text limits in the prompt) and snapshot/reset the environment between runs.
+- Only test targets you are explicitly authorized to test.
+
 ---
 
 ## Community

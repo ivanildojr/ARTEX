@@ -518,6 +518,12 @@ ON CONFLICT DO NOTHING`,
 	return d.SetSetting("intercept_default_rules_v1", "done")
 }
 
+// Security note: both seeded rules are text patterns, not a safety boundary.
+// The destructive-command regex is trivially bypassed by equivalent commands
+// (e.g. `rm -fr /`, `find / -delete`) and also matches harmless text such as
+// "reboot" inside a form field; the exfiltration rule ships disabled. See the
+// "Security boundary" section of package guard.
+//
 // seedDefaultInterceptRulesV2 migrates the two safety patterns that used to be
 // hard-coded in guard.go (destructive shell + data-exfil pipe) into ordinary
 // intercept rules. Gated by its own flag so it also lands on DBs that already ran
