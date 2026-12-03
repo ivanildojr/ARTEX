@@ -15,7 +15,17 @@ services:
     restart: unless-stopped
 
   artex:
-    image: autumn27/artex:${ARTEX_TAG:-latest}
+    # Do not pull autumn27/artex from Docker Hub: the upstream repository was
+    # deleted, so that image name can be re-registered by anyone and serve a
+    # malicious image. Build locally from this repository's Dockerfile instead.
+    # The Dockerfile expects a prebuilt binary at dist/<arch>/artex, e.g.:
+    #   ARTEX_OUTPUT=dist/amd64/artex ./build.sh --target linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: artex:local
+    # Only use the locally built image; never pull a same-named image from a registry.
+    pull_policy: build
     depends_on:
       postgres:
         condition: service_healthy

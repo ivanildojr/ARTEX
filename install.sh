@@ -30,6 +30,18 @@ ensure_docker(){
   esac
 }
 
+# ── Build the artex image locally ───────────────
+# The Dockerfile copies a prebuilt binary from dist/<arch>/artex, so build it
+# for the Docker daemon's architecture first, then build the image.
+build_image(){
+  local arch
+  arch="$(docker version --format '{{.Server.Arch}}')" || die "Cannot query the Docker daemon architecture"
+  info "Building artex binary for linux/${arch}..."
+  ARTEX_OUTPUT="dist/${arch}/artex" ./build.sh --target "linux/${arch}"
+  info "Building local artex image (artex:local)..."
+  docker compose build artex
+}
+
 # ── ① 全部 Docker ───────────────────────────────
 install_docker(){
   ensure_docker
@@ -45,8 +57,10 @@ install_docker(){
   else
     info "沿用已存在的 .env"
   fi
-  info "拉取镜像并启动…"
-  docker compose pull || true
+  # Do not pull the artex image from a registry (the upstream image name can be
+  # re-registered by a third party): build it locally from this source tree.
+  build_image
+  info "Starting services..."
   docker compose up -d
   ok "启动完成 → http://localhost:8787"
   info "查看日志：docker compose logs -f artex"
