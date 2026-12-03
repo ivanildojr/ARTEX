@@ -138,7 +138,7 @@ export function UpdateCard() {
         "Update will restart the program; running tasks will be interrupted.\n" +
         (info.mode === "docker"
           ? "\nNote: In-container updates only replace the program itself; they do not update toolchains like playwright / nmap in the image; " +
-            "If the new version depends on new tools, switch to docker compose pull."
+            "If the new version depends on new tools, rebuild the image from reviewed source (docker compose build artex)."
           : ""),
     );
     if (!ok) return;
@@ -279,8 +279,9 @@ export function UpdateCard() {
           <p className="text-xs text-muted-foreground">
             Docker Only replaces the program itself, does not update toolchains such as playwright / nmap in the image, and
             <span className="font-mono"> docker compose up -d </span>
-            Rebuilding the container reverts to the image's default version. To upgrade the image together, please execute
-            <span className="font-mono"> docker compose pull artex &amp;&amp; docker compose up -d artex</span>。
+            Rebuilding the container reverts to the image's default version. To upgrade the image together, rebuild it
+            from reviewed source:
+            <span className="font-mono"> docker compose build artex &amp;&amp; docker compose up -d artex</span>.
           </p>
         )}
 
