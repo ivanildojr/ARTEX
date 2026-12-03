@@ -322,7 +322,7 @@ flowchart TB
 
 ARTEX lets an LLM agent run shell commands, scripts and HTTP requests on its own. The **Guard / Intercept** layer (command interception rules + optional LLM judge) is a best‑effort policy filter, **not a security boundary or sandbox**:
 - Rules are regex/substring matches over the raw JSON tool input. Equivalent commands bypass them (e.g. `rm -fr /`, `find / -delete`, a base64‑decoded payload piped to `sh`), and harmless text that contains a pattern (e.g. `rm -rf` inside a form field) gets blocked.
-- It fails open: calls that match no rule are allowed (the LLM judge is off by default, and on judge error/timeout it allows by default); a rule‑loading error also allows; tools outside the interception scope are never checked.
+- It is allow‑by‑default: calls that match no rule are allowed (the LLM judge is off by default), and tools outside the interception scope are never checked. Only two failure paths are closed: if the rules cannot be loaded the call is denied, and a judge error/timeout escalates to manual approval by default (denied if nobody answers in time). Installs that already saved a judge "fail action" keep their stored value.
 - The built‑in data‑exfiltration rule ships disabled.
 - The LLM judge, when enabled, reads content that may come from the target and can be influenced by prompt injection.
 - It runs inside the same process/container that executes the commands.
