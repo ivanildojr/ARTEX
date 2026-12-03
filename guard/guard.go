@@ -17,11 +17,11 @@
 //     shutil.rmtree, or a base64-decoded payload piped to sh), while harmless
 //     text that merely contains a pattern (e.g. "reboot" inside a form field
 //     value) gets blocked.
-//   - It fails open: no matching rule (with the LLM judge off, the default)
-//     means allow; a rule-loading error means "no match", hence allow; tools
-//     outside the configured intercept scope are never checked; a judge
-//     error or timeout falls back to allow by default; rules with an invalid
-//     regex are silently skipped.
+//   - It is allow-by-default: no matching rule (with the LLM judge off, the
+//     default) means allow; tools outside the configured intercept scope are
+//     never checked; rules with an invalid regex are silently skipped. (A
+//     rule-loading error now denies, and a judge error/timeout now escalates
+//     to a human by default; an unanswered escalation is denied.)
 //   - The built-in data-exfiltration rule ships disabled.
 //   - When enabled, the LLM judge sees content that may come from the target
 //     and can be influenced by prompt injection.

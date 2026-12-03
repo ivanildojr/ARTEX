@@ -313,7 +313,11 @@ const (
 // Judge default values.
 const (
 	defaultJudgeTimeoutSecs      = 15
-	defaultJudgeFailAction       = "allow"
+	// A judge error/timeout/unparsable verdict escalates to a human instead of
+	// silently allowing; an unanswered ask then resolves to
+	// defaultJudgeAskTimeoutAction ("deny"). Installs that already saved a
+	// fail action keep their stored value.
+	defaultJudgeFailAction       = "ask"
 	defaultJudgeAskTimeoutSecs   = 300
 	defaultJudgeAskTimeoutAction = "deny"
 )
@@ -506,12 +510,20 @@ func judgeActionLabel(action string) string {
 // Returns (Decision, true) for the first matching enabled rule, or
 // (Decision{}, false) if no rule matches.
 //
-// Note: if the rules cannot be loaded, this also returns "no match", and the
-// caller then allows the call unless the LLM judge intervenes (fail-open).
-// This is a policy filter, not a security boundary (see package guard).
+// If the rules cannot be loaded (e.g. the database is unreachable), Match fails
+// closed: it returns a synthetic "deny" decision instead of "no match", so a
+// broken rule store never silently turns interception off. This is still a
+// policy filter, not a security boundary (see package guard).
 func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	rules, err := i.rules()
-	if err != nil || len(rules) == 0 {
+	if err != nil {
+		return Decision{
+			RuleName: "intercept rules unavailable",
+			Action:   "deny",
+			Message:  "Intercept rules could not be loaded, so the call was denied (fail-closed): " + err.Error(),
+		}, true
+	}
+	if len(rules) == 0 {
 		return Decision{}, false
 	}
 	for _, r := range rules {
