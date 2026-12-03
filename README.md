@@ -68,7 +68,7 @@ cd ARTEX
 ```
 > The original upstream repository (`Autumn-27/ARTEX`) was deleted; the commands here use this fork. Pin a commit you have reviewed (`git checkout <commit>`) before installing.
 The script will:
-- Detect / automatically install Docker → let you choose **① Full Docker** or **② Local Build**:
+- Detect Docker (it is not auto-installed: install Docker Engine from signed packages first, see https://docs.docker.com/engine/install/) → let you choose **① Full Docker** or **② Local Build**:
   - **① Full Docker**: Provide a Postgres password (Enter to generate random) → automatically write `.env` → build the `artex` binary and the local `artex:local` image (requires Go, npm and rsync) → `docker compose up -d`.
   - **② Local Build**: Choose a database (existing or Docker‑started) → generate `config.json` → compile the Go binary → start.
 After installation, open **http://localhost:8787** (first visit go to `/setup` to set admin password).
