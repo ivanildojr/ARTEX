@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -13,6 +14,26 @@ import (
 // Repo 是发布源。写死而不是做成配置项：更新源可配等于给任何能改配置的人一条
 // 远程代码执行通道，对一个渗透测试平台来说这个口子开不得。
 const Repo = "Autumn-27/artex"
+
+// EnableEnv is the environment variable that turns self-update on. It is OFF by
+// default: the upstream repository above was deleted, so whoever re-registers
+// that name controls both the release binaries and the SHA256SUMS published
+// next to them, and the checksum check cannot tell their build from a genuine
+// one. While disabled, the server never contacts GitHub (no background version
+// checks either). Only enable it after pointing Repo at a repository you
+// control and trust.
+const EnableEnv = "ARTEX_SELFUPDATE"
+
+// Enabled reports whether self-update was explicitly enabled via EnableEnv.
+// Only "1", "true", "yes" or "on" (case-insensitive) enable it; anything else,
+// including an unset variable, keeps it disabled.
+func Enabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(EnableEnv))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
 
 // latestURL 是 GitHub 的"最新正式版"接口。它会自动跳过 prerelease 和 draft。
 const latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"

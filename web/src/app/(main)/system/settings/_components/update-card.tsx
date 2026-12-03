@@ -242,7 +242,17 @@ export function UpdateCard() {
           </p>
         )}
 
-        {info && !info.comparable && info.reason && <p className="text-xs text-muted-foreground">{info.reason}</p>}
+        {/* Self-update is off by default: show why, and hide the check/update buttons below. */}
+        {info?.disabled && (
+          <p className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
+            <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+            {info.reason}
+          </p>
+        )}
+
+        {info && !info.disabled && !info.comparable && info.reason && (
+          <p className="text-xs text-muted-foreground">{info.reason}</p>
+        )}
 
         {info?.has_update && info.asset_available === false && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
@@ -284,18 +294,22 @@ export function UpdateCard() {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => check(false)} disabled={checking || busy || restarting}>
-            <RefreshCwIcon className={checking ? "size-4 animate-spin" : "size-4"} />
-            Check for updates
-          </Button>
-          <Button
-            size="sm"
-            onClick={doUpdate}
-            disabled={busy || restarting || !info?.has_update || info?.asset_available === false}
-          >
-            <DownloadIcon className="size-4" />
-            {info?.has_update ? `Update to ${info.latest}` : "Update now"}
-          </Button>
+          {!info?.disabled && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => check(false)} disabled={checking || busy || restarting}>
+                <RefreshCwIcon className={checking ? "size-4 animate-spin" : "size-4"} />
+                Check for updates
+              </Button>
+              <Button
+                size="sm"
+                onClick={doUpdate}
+                disabled={busy || restarting || !info?.has_update || info?.asset_available === false}
+              >
+                <DownloadIcon className="size-4" />
+                {info?.has_update ? `Update to ${info.latest}` : "Update now"}
+              </Button>
+            </>
+          )}
           {info?.has_backup && (
             <Button variant="ghost" size="sm" onClick={doRollback} disabled={busy || restarting}>
               <RotateCcwIcon className="size-4" />

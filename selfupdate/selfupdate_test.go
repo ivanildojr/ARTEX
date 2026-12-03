@@ -457,3 +457,26 @@ func TestSettleIsNoopWithoutMarker(t *testing.T) {
 		t.Error("无标记时 settle 不应影响任何文件")
 	}
 }
+
+// Self-update must stay off unless explicitly enabled with a recognised value.
+func TestEnabledIsOffByDefault(t *testing.T) {
+	cases := map[string]bool{
+		"":      false,
+		"0":     false,
+		"false": false,
+		"no":    false,
+		"off":   false,
+		"maybe": false,
+		"1":     true,
+		"true":  true,
+		"TRUE":  true,
+		" yes ": true,
+		"on":    true,
+	}
+	for v, want := range cases {
+		t.Setenv(EnableEnv, v)
+		if got := Enabled(); got != want {
+			t.Errorf("%s=%q: Enabled() = %v, want %v", EnableEnv, v, got, want)
+		}
+	}
+}

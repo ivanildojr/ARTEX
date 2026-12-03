@@ -1575,6 +1575,9 @@ export interface UpdateCheck {
   /** 本次启动时自更新自举的结论（换装失败 / 已回滚等），无事发生时为空。 */
   boot_notice?: string;
   rolled_back?: boolean;
+  /** True when self-update is off (the default, see ARTEX_SELFUPDATE). The server did not
+   *  contact GitHub; `reason` explains why and none of the fields below are set. */
+  disabled?: boolean;
   /** 查询 GitHub 失败时给出原因，此时下面的字段都不会有。 */
   error?: string;
   latest?: string;
