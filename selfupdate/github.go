@@ -16,10 +16,11 @@ import (
 const Repo = "Autumn-27/artex"
 
 // EnableEnv is the environment variable that turns self-update on. It is OFF by
-// default: the upstream repository above was deleted, so whoever re-registers
-// that name controls both the release binaries and the SHA256SUMS published
-// next to them, and the checksum check cannot tell their build from a genuine
-// one. While disabled, the server never contacts GitHub (no background version
+// default: the upstream repository above was removed (the account still
+// exists). If it reappears, whoever controls that account (the original author
+// or anyone who takes it over) controls both the release binaries and the
+// SHA256SUMS published next to them, so the checksum check cannot tell a
+// malicious build from a genuine one or tie it to the reviewed source. While disabled, the server never contacts GitHub (no background version
 // checks either). Only enable it after pointing Repo at a repository you
 // control and trust.
 const EnableEnv = "ARTEX_SELFUPDATE"

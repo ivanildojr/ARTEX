@@ -15,9 +15,11 @@ services:
     restart: unless-stopped
 
   artex:
-    # Do not pull autumn27/artex from Docker Hub: the upstream repository was
-    # deleted, so that image name can be re-registered by anyone and serve a
-    # malicious image. Build locally from this repository's Dockerfile instead.
+    # Do not pull autumn27/artex from Docker Hub: the image was removed upstream,
+    # and anything published under that name later (by the account owner or by
+    # whoever takes the account over) has no link to the code you reviewed; a
+    # backdoored build of this image has already circulated. Build locally from
+    # this repository's Dockerfile instead.
     # The Dockerfile expects a prebuilt binary at dist/<arch>/artex, e.g.:
     #   ARTEX_OUTPUT=dist/amd64/artex ./build.sh --target linux/amd64
     build:
