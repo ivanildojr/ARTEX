@@ -505,6 +505,10 @@ func judgeActionLabel(action string) string {
 // Match evaluates the rule list (priority DESC) against a tool call.
 // Returns (Decision, true) for the first matching enabled rule, or
 // (Decision{}, false) if no rule matches.
+//
+// Note: if the rules cannot be loaded, this also returns "no match", and the
+// caller then allows the call unless the LLM judge intervenes (fail-open).
+// This is a policy filter, not a security boundary (see package guard).
 func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	rules, err := i.rules()
 	if err != nil || len(rules) == 0 {
@@ -531,6 +535,10 @@ func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	return Decision{}, false
 }
 
+// ruleMatches is plain text matching: "tool_input" rules run the regex or
+// substring against the raw JSON of the tool arguments. It does not parse or
+// understand commands, so equivalent commands written differently are missed
+// and any field that merely contains the pattern text is matched.
 func ruleMatches(r compiledRule, toolName string, input []byte) bool {
 	var subject string
 	switch r.MatchTarget {

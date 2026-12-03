@@ -5,6 +5,32 @@
 // later.) Destructive/exfil gating is no longer hard-coded here — it lives in the
 // DB intercept rules (seeded as ordinary [内置] rules, so users can disable or
 // delete them), evaluated via applyIntercept.
+//
+// # Security boundary
+//
+// This guard is a best-effort policy filter, NOT a security boundary or a
+// sandbox. Do not rely on it to contain the agent:
+//
+//   - Rules are regex/substring matches over the raw JSON tool input, with no
+//     understanding of what a command does. Equivalent commands slip through
+//     (e.g. `rm -fr /`, `rm -r -f /`, `find / -delete`, a Python
+//     shutil.rmtree, or a base64-decoded payload piped to sh), while harmless
+//     text that merely contains a pattern (e.g. "reboot" inside a form field
+//     value) gets blocked.
+//   - It fails open: no matching rule (with the LLM judge off, the default)
+//     means allow; a rule-loading error means "no match", hence allow; tools
+//     outside the configured intercept scope are never checked; a judge
+//     error or timeout falls back to allow by default; rules with an invalid
+//     regex are silently skipped.
+//   - The built-in data-exfiltration rule ships disabled.
+//   - When enabled, the LLM judge sees content that may come from the target
+//     and can be influenced by prompt injection.
+//   - It runs in the same process and container that executes the commands.
+//
+// The real boundary has to live outside ARTEX: an isolated VM/container with
+// no route to production networks, a network egress allowlist (with upload
+// limits) enforced by a separate host, no real credentials on the machine,
+// and snapshots to reset between runs.
 package guard
 
 import (

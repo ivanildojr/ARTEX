@@ -616,6 +616,16 @@ export default function InterceptPage() {
         </div>
       </div>
 
+      {/* Not a security boundary: rules are text patterns and the layer fails open (see guard/guard.go). */}
+      <div className="flex items-start gap-2 rounded-lg border border-amber-400/60 bg-amber-50/50 px-4 py-2.5 text-sm text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
+        <ShieldAlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+        <p>
+          Interception rules are a best-effort filter, not a security boundary. They match text patterns and can be
+          bypassed by equivalent commands; calls that match no rule are allowed. Run ARTEX in an isolated environment
+          with network egress controls and no real credentials.
+        </p>
+      </div>
+
       {/* ---- 拦截范围信息条（规则匹配与模型兜底共用：不在范围内的工具两者都不介入）---- */}
       <div
         className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 ${
