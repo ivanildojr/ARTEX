@@ -68,7 +68,7 @@ cd ARTEX
 ```
 The script will:
 - Detect / automatically install Docker → let you choose **① Full Docker** or **② Local Build**:
-  - **① Full Docker**: Provide a Postgres password (Enter to generate random) → automatically write `.env` → `docker compose up -d`.
+  - **① Full Docker**: Provide a Postgres password (Enter to generate random) → automatically write `.env` → build the `artex` binary and the local `artex:local` image (requires Go, npm and rsync) → `docker compose up -d`.
   - **② Local Build**: Choose a database (existing or Docker‑started) → generate `config.json` → compile the Go binary → start.
 After installation, open **http://localhost:8787** (first visit go to `/setup` to set admin password).
 
@@ -78,9 +78,13 @@ After installation, open **http://localhost:8787** (first visit go to `/setup` t
 git clone https://github.com/Autumn-27/ARTEX.git
 cd ARTEX
 cp .env.example .env          # fill POSTGRES_PASSWORD, optional ANTHROPIC_API_KEY
-docker compose up -d          # pulls autumn27/artex image + postgres
+ARTEX_OUTPUT=dist/amd64/artex ./build.sh --target linux/amd64   # binary the Dockerfile copies (use arm64 on ARM hosts)
+docker compose build artex    # builds the local artex:local image from this repository
+docker compose up -d          # starts artex + postgres
 # → http://localhost:8787
 ```
+> The compose file never pulls a prebuilt `autumn27/artex` image: the upstream repository was deleted, so that image name could be re-registered by a third party. The image is always built locally from the source you reviewed.
+
 The image includes common tools (ripgrep, curl, vim, npm, nmap…). `./skills` and `./data` are mounted for persistence.
 
 ### Remote MCP Configuration
@@ -131,7 +135,7 @@ In the **System Settings** page (sidebar → `/system/settings`), the **Version 
 - **Failure handling**: If verification or smoke test fails, the staged file is discarded and the current version continues. If the new version fails to start three consecutive times, it rolls back to `artex.old` (the failed binary remains as `artex.failed` for debugging).
 - **Rollback**: The previous version is kept as `artex.old`; you can revert via the UI. Database schema does not revert.
 - **Note**: Updates interrupt running tasks – perform during idle periods.
-- **Docker**: Updating the container only replaces the binary, not the embedded tools; after `docker compose up -d` the container will revert to the original image versions. Use `docker compose pull artex && docker compose up -d artex` to update the image as well.
+- **Docker**: Updating the container only replaces the binary, not the embedded tools; after `docker compose up -d` the container will revert to the original image versions. Rebuild the binary and the image (see Method 3 below) to update the image as well.
 - **Proxy**: If GitHub requires a proxy, configure a **global proxy** on the same page; updates will go through it.
 
 ### Method 2: One‑Click Update Script
@@ -141,7 +145,7 @@ cd ARTEX
 ./update.sh
 ```
 The script optionally runs `git pull` then lets you choose **① Docker Update** or **② Local Build Update** (mirroring `install.sh`):
-- **① Docker**: Specify target image tag (Enter to use `.env`'s `ARTEX_TAG`, default `latest`) → `docker compose pull` → `docker compose up -d` (docker image swap triggers migration).
+- **① Docker**: Rebuild the `artex` binary → `docker compose build artex` → `docker compose up -d artex` (image swap triggers migration). The version is whatever source is checked out; there is no image tag to choose.
 - **② Local**: Rebuild frontend static assets → re‑compile `./artex` (changes take effect after restart).
 
 ### Method 3: Manual Docker Compose Update
@@ -149,8 +153,8 @@ The script optionally runs `git pull` then lets you choose **① Docker Update**
 ```bash
 cd ARTEX
 git pull                       # update compose / scripts (optional)
-# Specify version: set ARTEX_TAG=v0.2.0 in .env, otherwise defaults to latest
-docker compose pull artex
+ARTEX_OUTPUT=dist/amd64/artex ./build.sh --target linux/amd64   # rebuild the binary (arm64 on ARM hosts)
+docker compose build artex     # rebuild the local image
 docker compose up -d artex     # swap image & restart → automatic schema migration
 docker image prune -f          # optional cleanup of old images
 ```
