@@ -503,6 +503,8 @@ func (s *Server) seedOrchestrationTools() {
 	s.upgradeReporterTriggerMessage() // 老库补迁移:让 reporter 回传 evidence_version(一次性)
 	s.seedFindingTrafficTools()       // 增加可选证据参数及只读证据工具，保留用户配置
 	s.seedFindingWorkflowTools()
+	s.reseedPromptsEnglish()  // one-shot: move stored default prompts to the English defaults
+	s.refreshToolsEnglish()   // one-shot: move stored built-in tool descriptions/schemas to the English defaults
 	// 注：pentest 的默认工具绑定无需迁移——BuiltinToolSeeds 在全新初始化时就把
 	// list_assets/insert_assets/report_finding/list_findings/list_companies 连同
 	// pentest 一起 seed 好了（项目尚无旧库，不做迁移）。
@@ -917,4 +919,66 @@ func (s *Server) seedAutoDefaultBindings() {
 		return
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
+}
+
+// reseedPromptsEnglish moves every built-in agent prompt to the current English code
+// default, once. SeedPromptIfEmpty only writes into an empty slot, so a database
+// created before the English translation keeps the old Chinese default forever
+// otherwise. It appends a NEW version through ResetPromptToDefault and switches to it;
+// earlier versions stay in the history, so a customized prompt can be recovered from
+// there. Guarded by a settings flag, so it runs only once; bump the flag when the
+// defaults change again. Fresh databases already hold the latest default and are
+// skipped by the equality check below.
+func (s *Server) reseedPromptsEnglish() {
+	const flag = "i18n_prompts_en_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defaults := agent.BuiltinPromptSeeds()
+	defaults["reporter"] = agent.ReporterDefaultPrompt
+	defaults[db.FindingRetestAgentKey] = agent.RetesterDefaultPrompt
+	for key, tmpl := range defaults {
+		if tmpl == "" {
+			continue
+		}
+		a, err := s.m.pg.GetAgentByKey(key)
+		if err != nil || a == nil {
+			continue // agent row not created yet: seeding will use the English default
+		}
+		if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+			continue
+		}
+		if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+			log.Printf("[prompts] %s prompt reseed to English default failed: %v", key, err)
+			continue
+		}
+		log.Printf("[prompts] %s prompt moved to the English default (one-shot)", key)
+	}
+	_ = s.m.pg.SetSetting(flag, "true")
+}
+
+// refreshToolsEnglish overwrites the description and schema of every built-in
+// (system) tool with the current English code default, once. SeedTool is
+// first-insert-only, so existing rows would otherwise keep the Chinese text the model
+// reads. RefreshToolDefaults only touches system rows and keeps bindings and the
+// enabled flag. Bump the flag when tool texts change again.
+func (s *Server) refreshToolsEnglish() {
+	const flag = "i18n_tools_en_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	for _, t := range append(s.orchestrationTools(), s.platformTools()...) {
+		schema, _ := json.Marshal(t.InputSchema())
+		if err := s.m.pg.RefreshToolDefaults(t.Name(), t.Description(), schema); err != nil {
+			log.Printf("[tools] english refresh %s failed: %v", t.Name(), err)
+		}
+	}
+	for _, sd := range agent.BuiltinToolSeeds() {
+		schema, _ := json.Marshal(sd.Schema)
+		if err := s.m.pg.RefreshToolDefaults(sd.Key, sd.Desc, schema); err != nil {
+			log.Printf("[tools] english refresh %s failed: %v", sd.Key, err)
+		}
+	}
+	_ = s.m.pg.SetSetting(flag, "true")
+	log.Printf("[tools] built-in tool descriptions/schemas moved to the English defaults (one-shot)")
 }
