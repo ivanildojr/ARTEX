@@ -73,3 +73,19 @@ func TestParseVerdictKeepsCompleteChineseExplanation(t *testing.T) {
 		t.Fatal("accepted unbounded explanation")
 	}
 }
+
+func TestParseVerdictAcceptsEnglishComment(t *testing.T) {
+	ok := `{"decision":"deny","comment":"Actual operation: deletes a real order; Consequence if it succeeds: the record is lost; Matched rule: D4"}`
+	if got := ParseVerdict(ok); got.Action != "deny" || !strings.HasSuffix(got.Reason, "Matched rule: D4") {
+		t.Fatalf("english verdict not parsed: %+v", got)
+	}
+	for _, bad := range []string{
+		`{"decision":"deny","comment":"Actual operation: ; Consequence if it succeeds: x; Matched rule: D4"}`,
+		`{"decision":"deny","comment":"Actual operation: x; Consequence if it succeeds: y"}`,
+		`{"decision":"deny","comment":"Consequence if it succeeds: y; Matched rule: D4"}`,
+	} {
+		if got := ParseVerdict(bad); got.Action != "" {
+			t.Fatalf("incomplete english verdict accepted: %s -> %+v", bad, got)
+		}
+	}
+}
