@@ -17,10 +17,13 @@ const maxChatMentions = 10
 
 // The visible token survives drafts, uploads, retries and conversation history.
 // Labels are only for display: the server trusts only the type and numeric ID.
-var chatMentionPattern = regexp.MustCompile(`@\[(漏洞|资产|企业|接口|IP|应用|域名|子域名|服务)#([0-9]+)(?: [^\]\r\n]*)?\]`)
+var chatMentionPattern = regexp.MustCompile(`@\[(Vulnerability|Asset|Enterprise|API|IP|Application|Domain|Subdomain|Service|漏洞|资产|企业|接口|应用|域名|子域名|服务)#([0-9]+)(?: [^\]\r\n]*)?\]`)
 var chatMentionKinds = map[string]string{
+	"Vulnerability": "finding", "Asset": "asset", "Enterprise": "company", "API": "endpoint",
+	"IP": "ip", "Application": "app", "Domain": "root_domain", "Subdomain": "subdomain", "Service": "service",
+	// Legacy Chinese type names, still present in stored chat history.
 	"漏洞": "finding", "资产": "asset", "企业": "company", "接口": "endpoint",
-	"IP": "ip", "应用": "app", "域名": "root_domain", "子域名": "subdomain", "服务": "service",
+	"应用": "app", "域名": "root_domain", "子域名": "subdomain", "服务": "service",
 }
 
 type chatMentionRef struct {

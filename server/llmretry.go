@@ -7,14 +7,14 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-// 重试策略的服务端解析，见 docs/LLM重试设计.md。五层里：
-//   - 建连 / 空响应 / 同 provider 安全窗口 是「跟着端点走」的，每个 LLM 配置可以覆盖
-//     全局默认（profile 的某项留空就继承全局，全局也没配就用内置默认）；
-//   - 熔断 / 意图重跑 是进程级的，只有全局一份。
+// Server-side parsing of the retry policy, see docs/LLM retry design.md. Of the five layers:
+//   - connection / empty response / same-provider safe window "follow the endpoint" and every LLM config can override
+//     the global default (an empty profile item inherits global; if global is unset, the built-in default);
+//   - circuit breaker / intent rerun are process-level, one global copy only.
 //
-// 全局策略读一次 DB 一行 settings，调用点都在低频路径（构建 provider、work 收尾、
-// 保存配置），不值得再加一层缓存；熔断参数是例外——它在失败路径上每次都要读，所以
-// 由 applyRetryPolicy 推给 Registry 保存。
+// The global policy reads one settings row from the DB, and the call sites are low-frequency (building providers, work wrap-up,
+// saving config), so another cache layer is not worth it; breaker parameters are the exception: they are read on every failure path, so
+// applyRetryPolicy pushes them to the Registry.
 
 // retryPolicy reads the global policy; a nil DB yields the zero policy (all
 // layers on their built-in defaults).
@@ -33,8 +33,8 @@ func resolveRetry(o db.RetryOverride, pol db.LLMRetryPolicy) agent.RetryConfig {
 	empty := o.Empty.Or(pol.Empty)
 	stream := o.Stream.Or(pol.Stream)
 	return agent.RetryConfig{
-		// 次数在这里保持「0=默认 / 负=关闭」的原始语义:SDK 的 MaxRetries /
-		// EmptyResponseRetries 与之完全同构,交给它自己解析即可。
+		// Counts keep the raw "0=default / negative=off" semantics here: the SDK's MaxRetries /
+		// EmptyResponseRetries is fully isomorphic, so let it parse them itself.
 		ConnectAttempts: connect.Attempts, ConnectInterval: connect.Interval(),
 		EmptyAttempts: empty.Attempts, EmptyInterval: empty.Interval(),
 		StreamAttempts: stream.Attempts, StreamInterval: stream.Interval(),
@@ -49,8 +49,8 @@ func (s *Server) applyProfileRetry(cfg *agent.Config, p *db.LLMProfile) {
 	cfg.Retry = resolveRetry(p.Retry, s.retryPolicy())
 }
 
-// 熔断(轮询冷却)的默认值,与 llmpool 内置的一致 —— 这里只在「用户配了值」时才覆盖。
-// 意图重跑的默认值见 engine.go 的 modelErrorRetries / modelErrorRetryBackoff。
+// Default breaker (rotation cool-down) values, matching llmpool's built-ins; override here only "when the user configured a value".
+// For intent rerun defaults see modelErrorRetries / modelErrorRetryBackoff in engine.go.
 
 // applyRetryPolicy pushes the process-wide layers of the policy into the objects
 // that consume them on a hot path: the circuit-breaker registry. Called at
@@ -80,17 +80,17 @@ func (e *Engine) modelErrorRetryPolicy() (retries int, backoff time.Duration) {
 }
 
 // emptyTurnNudgeLimit resolves how many empty-turn continuations one work may
-// inject (see steerHooks.Stop). It deliberately reuses layer ②'s knob —— 「空响应
-// 重试次数」:两者是同一件事的两种手段。SDK 那层管「一个内容块都没有」，手段是把
-// 同一个请求原样重发;这里管「只有思考、既无正文也无工具」，手段是追加一条指令让
-// 模型带着已有思考接着做(原样重发对这种由上下文形状决定的空转没有意义)。判空口径
-// 不同是因为 SDK 以「有没有 yield 过事件」为准，而思考增量本身就是事件——但用户配
-// 「空响应重试几次」时想表达的是「模型没产出实质内容就再来一次」，两层共用一个次数
-// 才对得上这个心智。
+// inject (see steerHooks.Stop). It deliberately reuses layer ②'s knob —— empty response
+// retry count": the two are two means for the same thing. The SDK layer handles "not a single content block", by
+// resending the same request unchanged; here we handle "thinking only, no body or tool", by appending an instruction so
+// the model carries on with its existing thinking (resending unchanged is pointless for emptiness determined by context shape). The emptiness test
+// differs because the SDK uses "was any event yielded" and thinking deltas are events, but when a user configures
+// "retry empty responses N times" they mean "try again if the model produced nothing substantial", so sharing one count
+// matches that mental model.
 //
-// 读全局策略而不是某个 profile 的覆盖:一个 run 中途可能因故障转移换 profile，而这
-// 是整条意图的总量闸，不该跟着换端点而变。语义与 SDK 的 emptyRetries() 同构:
-// 0 = 默认 defaultEmptyTurnNudges;-1(负) = 关闭空转续跑;>0 = 用该值。
+// Read the global policy rather than a profile override: a run may switch profile midway due to failover, and this
+// is a total gate per intent that should not change with the endpoint. Same semantics as the SDK's emptyRetries():
+// 0 = default defaultEmptyTurnNudges; -1 (negative) = disable empty-turn continuation; >0 = use this value.
 func (e *Engine) emptyTurnNudgeLimit() int {
 	if e == nil || e.m == nil || e.m.pg == nil {
 		return defaultEmptyTurnNudges
