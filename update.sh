@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ARTEX update script: (1) Docker update (rebuild the image locally)  (2) local build update (rebuild the binary)
-# 与 install.sh 对应：install 负责首次落地，update 负责升级到新版本。
-# DB 迁移无需手动执行——artex 每次启动都会幂等重跑 schema.sql（含 ADD COLUMN/CREATE
-# INDEX IF NOT EXISTS），所以“重启即迁移”。数据（pgdata 卷、./data、./skills）不受影响。
+# The counterpart of install.sh: install does the first deployment, update upgrades to a new version.
+# DB migrations need no manual step: artex idempotently reruns schema.sql at every startup (including ADD COLUMN/CREATE
+# INDEX IF NOT EXISTS), so "restart is migration". Data (pgdata volume, ./data, ./skills) is not affected.
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 
@@ -12,12 +12,12 @@ warn(){ printf '\033[33m[!]\033[0m %s\n' "$*"; }
 die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
 
-# ── 可选：同步仓库到最新代码（compose/脚本/本地编译源码都靠它更新）───────
+# ── Optional: sync the repository to the latest code (compose/scripts/local build sources all update through it)───────
 sync_repo(){
-  [ -d .git ] && command -v git >/dev/null 2>&1 || { warn "非 git 工作副本，跳过 git pull"; return; }
-  [ "$(ask '拉取最新代码 (git pull --ff-only)? (y/n)' y)" = y ] || return
+  [ -d .git ] && command -v git >/dev/null 2>&1 || { warn "not a git working copy, skipping git pull"; return; }
+  [ "$(ask 'Pull the latest code (git pull --ff-only)? (y/n)' y)" = y ] || return
   if ! git pull --ff-only; then
-    warn "git pull 未能快进（本地有改动或分支分叉）——请手动处理后重试，本次沿用当前代码"
+    warn "git pull could not fast-forward (local changes or diverged branch): handle manually and retry; continuing with the current code"
   fi
 }
 
@@ -33,54 +33,54 @@ build_image(){
   docker compose build artex
 }
 
-# ── ① Docker 更新 ───────────────────────────────
+# ── ① Docker update ───────────────────────────────
 update_docker(){
   command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 \
-    || die "未检测到 docker / docker compose，请先用 ./install.sh 安装部署"
-  [ -f .env ] || die "未找到 .env，请先运行 ./install.sh 完成首次部署"
+    || die "docker / docker compose not detected, install and deploy with ./install.sh first"
+  [ -f .env ] || die ".env not found, run ./install.sh first to complete the initial deployment"
 
   # The artex image is no longer pulled from a registry (the upstream image was
   # removed and a later one would not match the reviewed source). The new version comes from the
   # reviewed source tree (git pull above): rebuild the binary, then the image.
   build_image
 
-  # 只动 artex：postgres 是固定的 16-alpine，不需要跟着升级（拉它纯属浪费带宽，
-  # 且大版本变动还会有兼容风险）。artex 声明了 depends_on postgres，所以带服务名
-  # up 时若 pg 没起会自动拉起，已在跑的则原样保留、不重建。
+  # Only touch artex: postgres is pinned to 16-alpine and does not need to follow upgrades (pulling it just wastes bandwidth,
+  # and major version changes carry compatibility risk). artex declares depends_on postgres, so with a service name
+  # up starts pg automatically if it is not running; if running it is left as is, not recreated.
   info "Restarting artex (schema migrates automatically on start)..."
   docker compose up -d artex
-  ok "更新完成 → http://localhost:8787"
-  info "查看日志：docker compose logs -f artex"
-  info "清理旧镜像（可选）：docker image prune -f"
+  ok "update complete → http://localhost:8787"
+  info "View logs: docker compose logs -f artex"
+  info "clean up old images (optional): docker image prune -f"
 }
 
-# ── ② 本地编译更新 ──────────────────────────────
+# ── ② local build update ──────────────────────────────
 update_local(){
-  command -v go >/dev/null 2>&1 || die "未检测到 Go（>=1.26）：https://go.dev/dl/"
-  [ -f config.json ] || warn "未找到 config.json——若首次部署请改用 ./install.sh"
+  command -v go >/dev/null 2>&1 || die "Go (>=1.26) not detected: https://go.dev/dl/"
+  [ -f config.json ] || warn "config.json not found; for a first deployment use ./install.sh"
   ok "Go: $(go version)"
 
   if command -v npm >/dev/null 2>&1; then
-    info "重建前端静态产物…"
+    info "rebuilding frontend static assets…"
     ( cd web && npm ci && npm run build:static )
     rm -rf server/webui/dist && cp -r web/out server/webui/dist
-    info "重新编译内嵌单二进制…"
+    info "recompiling the embedded single binary…"
     CGO_ENABLED=0 go build -tags embedui -trimpath -o artex ./cmd/artex
   else
-    warn "未检测到 npm：编译**不内嵌前端**的后端（前端需另跑 npm run dev）"
+    warn "npm not detected: building the backend **without the embedded frontend** (run npm run dev separately for the frontend)"
     CGO_ENABLED=0 go build -o artex ./cmd/artex
   fi
-  ok "编译完成 → ./artex"
-  warn "请重启正在运行的 artex 进程以生效（重启时会自动迁移 schema）"
+  ok "Build complete → ./artex"
+  warn "restart the running artex process to apply (the schema is migrated automatically on restart)"
 }
 
 echo "=============================="
-echo "  ARTEX 更新"
+echo "  ARTEX update"
 echo "  1) Docker update (rebuild image locally)"
-echo "  2) 本地更新（go 重新编译）"
+echo "  2) local update (go rebuild)"
 echo "=============================="
-case "$(ask '选择' 1)" in
+case "$(ask 'Choose' 1)" in
   1) sync_repo; update_docker ;;
   2) sync_repo; update_local ;;
-  *) die "无效选择" ;;
+  *) die "Invalid choice" ;;
 esac

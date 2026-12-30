@@ -145,11 +145,11 @@ func (s *Server) applyTaskControlWithCause(t *Task, action string, pauseCause er
 	default:
 		return out, fmt.Errorf("action must be pause|resume")
 	}
-	log.Printf("[task] #%s %s", t.ID, map[string]string{"pause": "已暂停", "resume": "已继续"}[action])
+	log.Printf("[task] #%s %s", t.ID, map[string]string{"pause": "paused", "resume": "resumed"}[action])
 	return out, nil
 }
 
-// intentSummaryOf 取意图 payload 里的 summary,供删除通知在意图节点消失(真删除)前留档。
+// intentSummaryOf takes the summary from the intent payload, kept for the deletion notification before the intent node disappears (hard delete).
 func intentSummaryOf(n *db.Node) string {
 	if n == nil {
 		return ""
@@ -201,12 +201,12 @@ func (s *Server) applyIntentControl(ctx context.Context, t *Task, iid int64, act
 		t.Notify()
 		out.State = "open"
 	case "cancel":
-		// 删除支持两种模式:
-		//   soft(默认,假删除):意图停到 state='deleted'、删除原因记入 delete_reason 字段,
-		//     保留意图节点与全部产出/血缘,不再在图上另挂 fact。
-		//   hard(真删除):物理删除该意图及"仅由它支撑"的独占子孙节点(级联到叶子),避免留下
-		//     孤立数据;共享节点、goal、任务根事实保留。
-		// 两种模式都用 cancelled 触发告知 planner(意图内容 + 删除原因),让它据此重规划。
+		// Deletion supports two modes:
+		//   soft(default, soft delete): the intent is set to state='deleted' and the reason recorded in delete_reason,
+		//     keeping the intent node and all output/lineage, without attaching a fact on the graph.
+		//   hard(real delete): physically delete the intent and the exclusive descendants "supported only by it" (cascading to leaves), leaving no
+		//     orphan data; shared nodes, goals and task-root facts are kept.
+		// Both modes tell the planner with a cancelled trigger (intent content + deletion reason) so it replans accordingly.
 		if node.State != "running" && node.State != "paused" && node.State != "open" {
 			return out, fmt.Errorf("only an unclaimed/running/paused intent can be deleted")
 		}
@@ -228,7 +228,7 @@ func (s *Server) applyIntentControl(ctx context.Context, t *Task, iid int64, act
 			s.cancelWorkerSide(t.ID, t.ExpID, iid)
 			t.NotifyCancelled(iid, summary, reason)
 			out.Deleted = &cleanup
-			out.State = "" // 节点已删除,前端据 Deleted 从列表移除
+			out.State = "" // node deleted; the frontend removes it from the list based on Deleted
 		} else {
 			if _, err := t.Store.SoftDeleteIntent(iid, reason); err != nil {
 				return out, err
